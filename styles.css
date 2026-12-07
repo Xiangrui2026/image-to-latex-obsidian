@@ -8,3 +8,4 @@
 .image-to-latex-result { display: block; width: 100%; min-height: 100px; margin-top: 1em; }
 .image-to-latex-result[hidden] { display: none; }
 .image-to-latex-header { display: flex; justify-content: space-between; align-items: center; }
+.image-to-latex-choices[hidden] { display: none; }
