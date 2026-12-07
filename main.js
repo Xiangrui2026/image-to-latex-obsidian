@@ -11,7 +11,7 @@ function convertText(text) {
 }
 function callout(stem, source, id) {
   const body = convertText(stem).trim();
-  return `> [!question] ${source ? source.replace(/[\r\n]/g, ' ') : '石库题目'}\n` + body.split(/\r?\n/).map(line => '> ' + line).join('\n') + `\n>\n> 来源：[石库 #${id}](${BASE}/api/questions/${id})`;
+  return `> [!question] ${source ? source.replace(/[\r\n]/g, ' ') : '石库题目'}\n` + body.split(/\r?\n/).map(line => '> ' + line).join('\n') + `\n>\n> 来源：[石库 #${id}](${BASE}/questions/${id})`;
 }
 function protectImages(stem) {
   if (/STONEIMAGEPLACEHOLDER\d+END/.test(stem)) throw new Error('题目包含保留标记，无法安全处理');
