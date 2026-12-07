@@ -29,3 +29,5 @@
 ### 石库检索
 
 `Alt+O` 打开搜索面板，输入题干或来源关键词（也可输入题目 ID），使用上下方向键选择，Enter 插入题目，PageUp/PageDown 翻页。插入内容为 question callout 和来源链接；题图复制到库中的 `Attachments`。搜索目前使用石库公开读取 API，因此无需 Access Token；设置中的石库 Token 仅为将来的鉴权功能预留，不会发送。复杂 TeX 命令保留原样，建议核对插入效果。
+
+选中石库题目后，插件会调用 DeepSeek 将题干中的 TeX 排版整理为 Obsidian Markdown，保留数学公式和题图；需要先配置 DeepSeek API Key，题干会发送给 DeepSeek。请对照原题检查结果。

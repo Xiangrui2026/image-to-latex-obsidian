@@ -11,6 +11,23 @@ function callout(stem, source, id) {
   const body = convertText(stem).trim();
   return `> [!question] ${source ? source.replace(/[\r\n]/g, ' ') : '石库题目'}\n` + body.split(/\r?\n/).map(line => '> ' + line).join('\n') + `\n>\n> 来源：[石库 #${id}](${BASE}/api/questions/${id})`;
 }
+function protectImages(stem) {
+  if (/STONEIMAGEPLACEHOLDER\d+END/.test(stem)) throw new Error('题目包含保留标记，无法安全处理');
+  const images = [];
+  const text = stem.replace(/!\[\[Attachments\/shit-pool-[a-zA-Z0-9_.-]+\]\]/g, value => {
+    const marker = `STONEIMAGEPLACEHOLDER${images.length}END`;
+    images.push({ marker, value }); return marker;
+  });
+  return { text, images };
+}
+function restoreImages(text, images) {
+  for (const image of images) {
+    if (text.split(image.marker).length !== 2) throw new Error('AI 改动了题图标记，请重试');
+    text = text.replace(image.marker, () => image.value);
+  }
+  if (/STONEIMAGEPLACEHOLDER\d+END/.test(text)) throw new Error('AI 返回了多余题图标记，请重试');
+  return text;
+}
 class StonePanel {
   constructor(app, plugin, view) {
     this.app = app; this.plugin = plugin; this.view = view; this.editor = view.editor;
@@ -57,7 +74,9 @@ class StonePanel {
     const selected=this.list.children[this.index]; if(selected) selected.scrollIntoView({block:'nearest'});
   }
   async insert(item) {
-    if(this.busy)return; this.busy=true; this.status.setText('正在读取题目及题图……');
+    if(this.busy)return;
+    if (!this.plugin.settings.apiKey.trim()) { this.status.setText('请先在插件设置中填写 DeepSeek API Key，后处理需要调用模型。'); return; }
+    this.busy=true; this.status.setText('正在读取题目及题图……');
     try {
       const result=await requestUrl({url:`${BASE}/api/questions/${item.id}`}); let stem=result.json.stem;
       if(typeof stem!=='string')throw new Error('题目内容无效');
@@ -74,6 +93,13 @@ class StonePanel {
         else await this.app.vault.createBinary(path,image.arrayBuffer);
         stem=stem.replace(pattern,(match,n)=>n===name?`![[${path}]]`:match);
       }
+      if(this.closed)return;
+      this.status.setText('正在使用 DeepSeek 整理题目格式……');
+      const protectedStem = protectImages(stem);
+      const cleaned = await this.plugin.createProvider().generate('stone', null, protectedStem.text);
+      if(this.closed)return;
+      stem = restoreImages(cleaned.trim().replace(/^```(?:markdown|md)?\s*\n/i, '').replace(/\n```\s*$/, '').trim(), protectedStem.images);
+      if(!stem)throw new Error('AI 返回了空题目');
       const output=callout(stem,result.json.source,item.id);
       if(this.closed)return;
       if(this.view.file!==this.file||this.view.editor!==this.editor||this.editor.getValue()!==this.snapshot){this.status.setText('原笔记已变化，未插入。请复制下方内容。');const area=this.el.createEl('textarea',{cls:'image-to-latex-result'});area.value=output;area.focus();area.select();return;}
@@ -82,4 +108,4 @@ class StonePanel {
   }
   close(){if(this.closed)return;this.closed=true;clearTimeout(this.timer);this.sequence++;this.el.remove();if(this.plugin.panel===this)this.plugin.panel=null;this.editor.focus();}
 }
-module.exports={StonePanel,convertText,callout};
+module.exports={StonePanel,convertText,callout,protectImages,restoreImages};
