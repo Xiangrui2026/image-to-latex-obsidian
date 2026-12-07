@@ -5,7 +5,7 @@
 ## 安装
 
 1. 在笔记库的 `.obsidian/plugins/` 下创建 `image-to-latex` 文件夹。
-2. 将本仓库的 `manifest.json`、`main.js` 和 `styles.css` 放入该文件夹。
+2. 将本仓库的 `manifest.json`、`main.js`、`stone.js` 和 `styles.css` 放入该文件夹。
 3. 在 Obsidian 的社区插件设置中启用 **Image to LaTeX**，在插件设置中填写 DeepSeek API Key。
 4. 如果插件未出现，重新加载 Obsidian。
 
@@ -24,3 +24,8 @@
 - `Alt+C`：输入自由指令（可选粘贴图片），将模型返回的 Markdown 插入笔记。
 
 三个面板均可按 Enter 提交、Esc 关闭。题目文字、公式和题图裁剪均可能识别有误，请核对原图。图片和指令会发送至 DeepSeek。若快捷键冲突，可在 Obsidian 快捷键设置中重新绑定。
+
+
+### 石库检索
+
+`Alt+O` 打开搜索面板，输入题干或来源关键词（也可输入题目 ID），使用上下方向键选择，Enter 插入题目，PageUp/PageDown 翻页。插入内容为 question callout 和来源链接；题图复制到库中的 `Attachments`。搜索目前使用石库公开读取 API，因此无需 Access Token；设置中的石库 Token 仅为将来的鉴权功能预留，不会发送。复杂 TeX 命令保留原样，建议核对插入效果。

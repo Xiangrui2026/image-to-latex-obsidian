@@ -1,0 +1,10 @@
+const assert = require('assert');
+const Module = require('module');
+const oldLoad = Module._load;
+Module._load = function(name, ...rest) { if (name === 'obsidian') return {requestUrl:async()=>({}),Notice:class{}}; return oldLoad.call(this,name,...rest); };
+const {callout, convertText} = require('../stone.js');
+assert.equal(convertText('\\textbf{题目}\\par 求 \\(x+1\\)。'), '**题目**\n\n求 $x+1$。');
+const result = callout('第一行\n第二行', '测试来源', 42);
+assert(result.startsWith('> [!question] 测试来源\n> 第一行\n> 第二行'));
+assert(result.includes('https://www.shitpool.click/api/questions/42'));
+console.log('Stone formatting checks passed');

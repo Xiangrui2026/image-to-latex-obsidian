@@ -9,3 +9,7 @@
 .image-to-latex-result[hidden] { display: none; }
 .image-to-latex-header { display: flex; justify-content: space-between; align-items: center; }
 .image-to-latex-choices[hidden] { display: none; }
+.stone-results { max-height: 260px; overflow-y: auto; }
+.stone-result { padding: 6px; cursor: pointer; border-radius: var(--radius-s); }
+.stone-result[aria-selected="true"] { background: var(--background-modifier-hover); }
+.stone-result small { display: block; color: var(--text-muted); overflow-wrap: anywhere; }
