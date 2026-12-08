@@ -176,10 +176,15 @@ class FormulaPanel {
     this.button.addEventListener('click', () => this.submit());
     this.result = contentEl.createEl('textarea', { cls: 'image-to-latex-result', attr: { 'aria-label': '识别结果，可复制', readonly: 'true' } });
     this.result.hidden = true;
+    this.questionActions = contentEl.createDiv({ cls: 'image-to-latex-choices' }); this.questionActions.hidden = true;
+    this.insertQuestionButton = this.questionActions.createEl('button', { text: '插入当前笔记', cls: 'mod-cta' });
+    this.insertQuestionButton.addEventListener('click', () => this.insertTranscribedQuestion());
+    this.saveQuestionButton = this.questionActions.createEl('button', { text: '保存到本地石库' });
+    this.saveQuestionButton.addEventListener('click', () => this.saveTranscribedQuestion());
     this.pasteHandler = e => this.paste(e); this.keyHandler = e => {
       if (this.mode === 'formula' && e.altKey && (e.key === '1' || e.key === '2')) { e.preventDefault(); e.stopPropagation(); this.inline.checked = e.key === '1'; this.block.checked = e.key === '2'; return; }
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); this.close(); return; }
-      if (e.key === 'Enter' && !e.isComposing && e.target !== this.result) { e.preventDefault(); this.submit(); }
+      if (e.key === 'Enter' && !e.isComposing && e.target !== this.result && e.target.tagName !== 'BUTTON') { e.preventDefault(); this.submit(); }
     };
     contentEl.addEventListener('paste', this.pasteHandler);
     contentEl.addEventListener('keydown', this.keyHandler);
@@ -189,6 +194,7 @@ class FormulaPanel {
     const item = Array.from(e.clipboardData?.items || []).find(i => /^image\/(png|jpeg|gif|webp)$/.test(i.type));
     if (!item) return;
     e.preventDefault(); const file = item.getAsFile(); if (!file) return;
+    if (this.mode === 'question') { this.transcribedBody = ''; this.questionActions.hidden = true; this.result.hidden = true; }
     if (file.size > 32 * 1024 * 1024) { this.status.setText('图片超过 32 MiB，请缩小后重试。'); return; }
     const reader = new FileReader(); reader.onload = () => { this.image = reader.result; this.preview.src = this.image; this.status.setText('图片已粘贴，可以开始识别。'); };
     reader.onerror = () => this.status.setText('无法读取图片，请重试。'); reader.readAsDataURL(file);
@@ -198,6 +204,7 @@ class FormulaPanel {
     if (this.mode !== 'chat' && !this.image) { this.status.setText('请先粘贴图片。'); return; }
     if (this.mode === 'chat' && !this.note.value.trim()) { this.status.setText('请输入指令。'); return; }
     if (!this.plugin.settings.apiKey.trim()) { this.status.setText('请先在插件设置中填写 DeepSeek API Key。'); return; }
+    if (this.mode === 'question') { this.transcribedBody = ''; this.questionActions.hidden = true; this.result.hidden = true; }
     const formatBlock = this.block.checked; this.busy = true; this.button.disabled = true; this.status.setText('正在识别，请稍候……');
     try {
       let output = await this.plugin.createProvider().generate(this.mode, this.image, this.note.value.trim());
@@ -210,7 +217,6 @@ class FormulaPanel {
         const clean = output.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
         let data; try { data = JSON.parse(clean); } catch (_) { throw new Error('题目识别结果格式不正确，请重试'); }
         if (typeof data.markdown !== 'string' || !Array.isArray(data.figures)) throw new Error('题目识别结果不完整，请重试');
-        if (this.view.file !== this.file || this.view.editor !== this.editor || this.editor.getValue() !== this.snapshot) throw new Error('原笔记已变化，请重新打开面板');
         let body = data.markdown.trim();
         for (let i = 0; i < data.figures.length; i++) {
           const marker = `[[FIGURE_${i+1}]]`;
@@ -219,8 +225,11 @@ class FormulaPanel {
           body = body.split(marker).join(`![[${path}]]`);
         }
         if (/\[\[FIGURE_\d+\]\]/.test(body)) throw new Error('题图位置不完整，请重试');
-        formatted = '[!question]\n' + body.split(/\r?\n/).map(line => '> ' + line).join('\n');
-        formatted = '> ' + formatted;
+        if (this.closed) return;
+        this.transcribedBody = body; this.result.value = body; this.result.hidden = false;
+        this.questionActions.hidden = false; this.insertQuestionButton.disabled = false;
+        if (this.insertTranscribedQuestion()) this.saveTranscribedQuestion();
+        return;
       } else formatted = output;
 
       if (this.closed) return;
@@ -230,6 +239,22 @@ class FormulaPanel {
       this.editor.replaceRange(formatted, this.from, this.to); this.close(); new Notice('公式已插入');
     } catch (err) { if (!this.closed) this.status.setText(`识别失败：${err.message || '请检查网络和 API Key'}`); }
     finally { this.busy = false; this.button.disabled = false; }
+  }
+  insertTranscribedQuestion() {
+    if (!this.transcribedBody) return;
+    if (this.view.file !== this.file || this.view.editor !== this.editor || this.editor.getValue() !== this.snapshot) {
+      this.status.setText('原笔记已变化，未插入；可复制结果或保存到本地石库。'); return;
+    }
+    const formatted = '> [!question]\n' + this.transcribedBody.split(/\r?\n/).map(line => '> ' + line).join('\n');
+    this.editor.replaceRange(formatted, this.from, this.to);
+    this.insertQuestionButton.disabled = true; new Notice('题目已插入'); return true;
+  }
+  saveTranscribedQuestion() {
+    if (!this.transcribedBody) return;
+    const pool = this.app.plugins?.getPlugin?.('shitpool-local');
+    if (!pool || typeof pool.openTranscribedQuestion !== 'function') { if (this.insertQuestionButton.disabled) { this.close(); new Notice('题目已插入；请启用最新版 SHIT Pool Local 后保存到本地石库。'); } else this.status.setText('请先安装并启用最新版 SHIT Pool Local，再保存。'); return; }
+    const body = this.transcribedBody; this.close();
+    try { pool.openTranscribedQuestion(body); } catch (err) { new Notice('无法打开本地石库：' + (err.message || '请重试')); }
   }
   async saveFigure(box) {
     const { x, y, width, height } = box;
